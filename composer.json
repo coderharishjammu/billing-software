@@ -1,0 +1,8 @@
+{
+  "name": "niva-enterprises/billing-software",
+  "description": "NIVA ENTERPRISES GST invoice and billing management software",
+  "require": {
+    "php": ">=8.0",
+    "dompdf/dompdf": "^2.0"
+  }
+}

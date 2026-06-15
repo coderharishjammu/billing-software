@@ -1,0 +1,89 @@
+USE niva_billing;
+
+ALTER TABLE settings
+  ADD COLUMN IF NOT EXISTS upi_id VARCHAR(120) DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS monthly_target DECIMAL(12,2) NOT NULL DEFAULT 0.00;
+
+ALTER TABLE invoices
+  ADD COLUMN IF NOT EXISTS paid_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  ADD COLUMN IF NOT EXISTS due_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  ADD COLUMN IF NOT EXISTS payment_status ENUM('unpaid','partial','paid') NOT NULL DEFAULT 'unpaid';
+
+UPDATE invoices
+SET due_amount = grand_total - paid_amount
+WHERE due_amount = 0 AND paid_amount = 0;
+
+CREATE TABLE IF NOT EXISTS suppliers (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(180) NOT NULL,
+  gst_number VARCHAR(30) DEFAULT NULL,
+  phone VARCHAR(30) DEFAULT NULL,
+  email VARCHAR(160) DEFAULT NULL,
+  address TEXT,
+  state VARCHAR(80) DEFAULT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS purchases (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  supplier_id INT NOT NULL,
+  bill_no VARCHAR(80) NOT NULL,
+  purchase_date DATE NOT NULL,
+  subtotal DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  gst_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  grand_total DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  notes TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_purchase_supplier FOREIGN KEY (supplier_id) REFERENCES suppliers(id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS purchase_items (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  purchase_id INT NOT NULL,
+  product_id INT NOT NULL,
+  qty DECIMAL(10,2) NOT NULL,
+  rate DECIMAL(12,2) NOT NULL,
+  gst_percent DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+  taxable DECIMAL(12,2) NOT NULL,
+  gst_amount DECIMAL(12,2) NOT NULL,
+  total DECIMAL(12,2) NOT NULL,
+  CONSTRAINT fk_purchase_item_purchase FOREIGN KEY (purchase_id) REFERENCES purchases(id) ON DELETE CASCADE,
+  CONSTRAINT fk_purchase_item_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS expenses (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  expense_date DATE NOT NULL,
+  category VARCHAR(80) NOT NULL,
+  title VARCHAR(180) NOT NULL,
+  amount DECIMAL(12,2) NOT NULL,
+  payment_mode VARCHAR(40) DEFAULT NULL,
+  notes TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS payments (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  invoice_id INT NOT NULL,
+  customer_id INT NOT NULL,
+  payment_date DATE NOT NULL,
+  amount DECIMAL(12,2) NOT NULL,
+  payment_mode VARCHAR(40) NOT NULL,
+  reference_no VARCHAR(120) DEFAULT NULL,
+  notes TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_payment_invoice FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE CASCADE,
+  CONSTRAINT fk_payment_customer FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS activity_logs (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT DEFAULT NULL,
+  action VARCHAR(80) NOT NULL,
+  entity VARCHAR(80) NOT NULL,
+  entity_id INT DEFAULT NULL,
+  details TEXT,
+  ip_address VARCHAR(80) DEFAULT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_log_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
